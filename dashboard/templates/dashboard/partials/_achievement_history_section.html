@@ -1,0 +1,241 @@
+<section id="student-history-section" class="mt-5">
+  <div class="card bg-white border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Student Achievement History</h5>
+        <small class="text-muted">Search students by USN or name, inspect uploaded certificates, and check verification records.</small>
+      </div>
+      <span class="badge bg-primary-subtle text-primary border rounded-pill px-3 py-2">
+        {{ history_total_count }} Record{{ history_total_count|pluralize }}
+      </span>
+    </div>
+
+    <div class="card-body p-4">
+      <!-- B. Student Search Bar -->
+      <form method="GET" action="{{ dashboard_url }}#student-history-section" class="row g-2 align-items-center mb-4">
+        <input type="hidden" name="section" value="student-history-section">
+        <div class="col-md-8 col-lg-6">
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" name="search_q" value="{{ search_q }}" class="form-control" placeholder="Search student by USN or Name (e.g. 1BI22IS001 or Ananya)...">
+          </div>
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-search me-1"></i> Search Student
+          </button>
+        </div>
+        {% if search_q or selected_student %}
+        <div class="col-auto">
+          <a href="{{ dashboard_url }}#student-history-section" class="btn btn-outline-secondary">
+            <i class="bi bi-x-circle me-1"></i> Clear Search
+          </a>
+        </div>
+        {% endif %}
+      </form>
+
+      <!-- Matching Students Strip when searching -->
+      {% if search_q %}
+      <div class="mb-4 p-3 rounded border bg-light">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold mb-0 text-dark">
+            <i class="bi bi-people me-1 text-primary"></i>
+            Matching Students for "{{ search_q }}" ({{ matching_students|length }})
+          </h6>
+          <small class="text-muted">Click a student's name to open their full achievement history</small>
+        </div>
+        {% if matching_students %}
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          {% for st in matching_students %}
+          <a href="{{ dashboard_url }}?search_q={{ search_q|urlencode }}&student_id={{ st.id }}&section=student-history-section#student-history-section"
+             class="btn btn-sm {% if selected_student and selected_student.id == st.id %}btn-primary{% else %}btn-outline-primary bg-white{% endif %} d-flex align-items-center gap-2">
+            <span class="fw-bold">{{ st.name }}</span>
+            <span class="small opacity-75">({{ st.roll_no }})</span>
+            <span class="badge {% if selected_student and selected_student.id == st.id %}bg-light text-primary{% else %}bg-primary-subtle text-primary{% endif %} rounded-pill">{{ st.total_ach }}</span>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0 mt-1">No students found matching "{{ search_q }}".</p>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <!-- C. Individual Student Achievement History -->
+      {% if selected_student %}
+      <div class="mb-4 p-4 rounded border" style="background-color: #f8fafc; border-left: 4px solid var(--primary) !important;">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+          <div>
+            <div class="text-uppercase small fw-bold text-primary mb-1">Individual Student Achievement History</div>
+            <h4 class="fw-bold mb-1">{{ selected_student.name }}</h4>
+            <div class="d-flex flex-wrap gap-3 text-muted small mt-2">
+              <span><strong>USN:</strong> {{ selected_student.roll_no }}</span>
+              <span><strong>Department:</strong> {{ selected_student.department }}</span>
+              <span><strong>Semester:</strong> {{ selected_student.semester }}</span>
+              <span><strong>Total Achievements:</strong> {{ selected_student.get_total_achievements }}</span>
+              <span><strong>Verified Merit Points:</strong> <span class="text-success fw-bold">{{ selected_student.get_merit_points }} pts</span></span>
+            </div>
+          </div>
+          <a href="{{ dashboard_url }}{% if history_clear_student_qs %}?{{ history_clear_student_qs }}{% endif %}#student-history-section" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Back to All History
+          </a>
+        </div>
+
+        {% if selected_student_achievements %}
+        <div class="row g-3 mt-2">
+          {% for ach in selected_student_achievements %}
+          <div class="col-md-6 col-lg-4">
+            <div class="card h-100 bg-white border shadow-sm transition-hover" style="cursor: pointer;" onclick="openAchievementModal({{ ach.id }})">
+              {% if ach.certificate and ach.is_image %}
+              <img src="{{ ach.certificate.url }}" class="card-img-top border-bottom" alt="{{ ach.title }}"
+                   style="height: 155px; object-fit: cover; object-position: top;"
+                   onerror="this.outerHTML='<div class=\'card-img-top bg-light d-flex align-items-center justify-content-center border-bottom\' style=\'height:155px;\'><i class=\'bi bi-image text-muted display-5\'></i></div>';">
+              {% else %}
+              <div class="card-img-top bg-light d-flex flex-column align-items-center justify-content-center border-bottom" style="height: 155px;">
+                <i class="bi {% if ach.is_pdf %}bi-file-earmark-pdf text-danger{% else %}bi-file-earmark-text text-primary{% endif %} display-4"></i>
+                <small class="text-muted mt-1">{% if ach.is_pdf %}PDF Certificate{% else %}Certificate File{% endif %}</small>
+              </div>
+              {% endif %}
+              <div class="card-body d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                  <h6 class="fw-bold mb-0">{{ ach.title }}</h6>
+                  <span class="badge status-{{ ach.status }} rounded-pill border">{{ ach.get_status_display }}</span>
+                </div>
+                <div class="small text-primary fw-bold mb-1">{{ ach.rule.category }}</div>
+                <div class="small text-muted mb-1"><i class="bi bi-building me-1"></i>{{ ach.organization }}</div>
+                <div class="small text-muted mb-2"><i class="bi bi-calendar-event me-1"></i>{{ ach.achievement_date|date:"d M Y" }}</div>
+                <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center small">
+                  <span class="text-muted">
+                    {% if ach.status == 'VERIFIED' and ach.verified_by %}
+                      Verified by: <strong>{{ ach.verified_by.name }}</strong>
+                    {% elif ach.status == 'REJECTED' and ach.verified_by %}
+                      Reviewed by: <strong>{{ ach.verified_by.name }}</strong>
+                    {% else %}
+                      Pending verification
+                    {% endif %}
+                  </span>
+                  <span class="text-primary fw-bold">Details <i class="bi bi-arrow-up-right"></i></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted bg-white rounded border">
+          <i class="bi bi-folder-x display-6 d-block mb-2"></i>
+          <p class="mb-0">This student has not uploaded any achievements yet.</p>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <!-- A. Display All Student Achievements (Newest Date First) -->
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0 text-secondary">All Student Achievements (Newest First)</h6>
+        <small class="text-muted">Click a student's name for full history or thumbnail for certificate details</small>
+      </div>
+      <div class="table-responsive border rounded">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-3">Student Name</th>
+              <th>USN</th>
+              <th>Achievement Title</th>
+              <th>Category</th>
+              <th>Event / Organization</th>
+              <th>Achievement Date</th>
+              <th class="text-center">Certificate</th>
+              <th>Status</th>
+              <th class="pe-3">Verified By</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ach in history_page_obj %}
+            <tr>
+              <td class="ps-3 fw-bold">
+                <a href="{{ dashboard_url }}?{% if search_q %}search_q={{ search_q|urlencode }}&{% endif %}student_id={{ ach.student.id }}&section=student-history-section#student-history-section"
+                   class="text-decoration-none text-primary" title="View {{ ach.student.name }}'s full achievement history">
+                  {{ ach.student.name }}
+                </a>
+              </td>
+              <td class="text-muted small">{{ ach.student.roll_no }}</td>
+              <td>
+                <a href="javascript:void(0)" onclick="openAchievementModal({{ ach.id }})" class="fw-bold text-dark text-decoration-none">
+                  {{ ach.title }}
+                </a>
+                {% if ach.achievement_id %}
+                <div class="small text-muted" style="font-family: monospace; font-size: 11px;">{{ ach.achievement_id }}</div>
+                {% endif %}
+              </td>
+              <td><span class="badge bg-light text-dark border">{{ ach.rule.category }}</span></td>
+              <td class="small">{{ ach.organization }}</td>
+              <td class="small text-nowrap">{{ ach.achievement_date|date:"d M Y" }}</td>
+              <td class="text-center">
+                <button type="button" onclick="openAchievementModal({{ ach.id }})" class="btn btn-sm p-0 border-0 bg-transparent" title="Click to view certificate details">
+                  {% if ach.certificate and ach.is_image %}
+                    <img src="{{ ach.certificate.url }}" alt="Cert" class="rounded border shadow-sm"
+                         style="width: 54px; height: 38px; object-fit: cover;"
+                         onerror="this.outerHTML='<span class=\'badge bg-light text-secondary border px-2 py-2\'><i class=\'bi bi-image\'></i></span>';">
+                  {% elif ach.certificate and ach.is_pdf %}
+                    <span class="badge bg-danger-subtle text-danger border px-2 py-2"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</span>
+                  {% else %}
+                    <span class="badge bg-light text-secondary border px-2 py-2"><i class="bi bi-eye"></i></span>
+                  {% endif %}
+                </button>
+              </td>
+              <td>
+                <span class="badge status-{{ ach.status }} rounded-pill border">{{ ach.get_status_display }}</span>
+              </td>
+              <td class="pe-3 small">
+                {% if ach.status == 'VERIFIED' and ach.verified_by %}
+                  <span class="fw-bold text-success">{{ ach.verified_by.name }}</span>
+                {% elif ach.status == 'REJECTED' and ach.verified_by %}
+                  <span class="text-danger">{{ ach.verified_by.name }}</span>
+                {% else %}
+                  <span class="text-muted">Pending</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="9" class="text-center py-5 text-muted">
+                <i class="bi bi-journal-x display-5 d-block mb-2"></i>
+                <p class="mb-0">No student achievement records found.</p>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- History Pagination -->
+      {% if history_page_obj.has_other_pages %}
+      <nav class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <small class="text-muted">
+          Showing {{ history_page_obj.start_index }}–{{ history_page_obj.end_index }} of {{ history_page_obj.paginator.count }} records
+        </small>
+        <ul class="pagination pagination-sm mb-0">
+          {% if history_page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link" href="{{ dashboard_url }}?{% if history_querystring %}{{ history_querystring }}&{% endif %}history_page={{ history_page_obj.previous_page_number }}#student-history-section">Previous</a>
+          </li>
+          {% endif %}
+          {% for num in history_page_obj.paginator.page_range %}
+            {% if num == history_page_obj.number %}
+              <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num >= history_page_obj.number|add:'-2' and num <= history_page_obj.number|add:'2' %}
+              <li class="page-item"><a class="page-link" href="{{ dashboard_url }}?{% if history_querystring %}{{ history_querystring }}&{% endif %}history_page={{ num }}#student-history-section">{{ num }}</a></li>
+            {% endif %}
+          {% endfor %}
+          {% if history_page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link" href="{{ dashboard_url }}?{% if history_querystring %}{{ history_querystring }}&{% endif %}history_page={{ history_page_obj.next_page_number }}#student-history-section">Next</a>
+          </li>
+          {% endif %}
+        </ul>
+      </nav>
+      {% endif %}
+    </div>
+  </div>
+</section>

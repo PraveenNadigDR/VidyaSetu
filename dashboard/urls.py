@@ -25,6 +25,8 @@ urlpatterns = [
     path('faculty/verification/<int:achievement_id>/', views.faculty_verify_action, name='faculty_verify_action'),
     path('faculty/leaderboard/', views.faculty_leaderboard, name='faculty_leaderboard'),
     path('faculty/profile/', views.faculty_profile, name='faculty_profile'),
+    path('faculty/reports/pdf/', views.faculty_report_pdf, name='faculty_report_pdf'),
+    path('faculty/reports/count-pdf/', views.faculty_count_report_pdf, name='faculty_count_report_pdf'),
 
     # HOD URLs
     path('hod/dashboard/', views.hod_dashboard, name='hod_dashboard'),
@@ -35,4 +37,9 @@ urlpatterns = [
     path('hod/leaderboard/', views.hod_leaderboard, name='hod_leaderboard'),
     path('hod/rules/', views.hod_rules, name='hod_rules'),
     path('hod/profile/', views.hod_profile, name='hod_profile'),
+    path('hod/reports/pdf/', views.hod_report_pdf, name='hod_report_pdf'),
+    path('hod/reports/count-pdf/', views.hod_count_report_pdf, name='hod_count_report_pdf'),
+
+    # Shared Achievement Detail API (Faculty & HOD)
+    path('achievements/<int:achievement_id>/detail/', views.achievement_detail_json, name='achievement_detail_json'),
 ]

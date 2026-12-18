@@ -3,7 +3,30 @@
 {% block title %}HOD Dashboard | Vidya Setu{% endblock %}
 {% block page_title %}HOD Dashboard{% endblock %}
 
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% endblock %}
+
 {% block content %}
+<!-- Quick Section Navigation inside HOD Dashboard -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 pb-2 border-bottom">
+  <div class="text-muted small fw-bold text-uppercase">Department Overview &amp; Tools</div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="#hod-analytics-section" class="btn btn-sm btn-outline-primary bg-white">
+      <i class="bi bi-graph-up-arrow me-1"></i> Department Analytics
+    </a>
+    <a href="#student-history-section" class="btn btn-sm btn-outline-primary bg-white">
+      <i class="bi bi-clock-history me-1"></i> Student Achievement History
+    </a>
+    <a href="#achievement-reports-section" class="btn btn-sm btn-outline-primary bg-white">
+      <i class="bi bi-file-earmark-bar-graph me-1"></i> Achievement Reports &amp; PDF
+    </a>
+    <a href="#count-report-section" class="btn btn-sm btn-outline-secondary bg-white">
+      <i class="bi bi-bar-chart-steps me-1"></i> Count Filter
+    </a>
+  </div>
+</div>
+
 <div class="row g-4 mb-5">
   <div class="col-sm-6 col-xl-3">
     <div class="card h-100 bg-white border-0 shadow-sm">
@@ -79,5 +102,210 @@
     </div>
   </div>
 </div>
+
+<!-- 10. Department Achievement Analytics (HOD Dashboard) -->
+<section id="hod-analytics-section" class="mt-5">
+  <div class="card bg-white border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h5 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow text-primary me-2"></i>Department Achievement Analytics</h5>
+        <small class="text-muted">Live department-wide participation breakdown, category distribution, monthly trends, and top active students.</small>
+      </div>
+    </div>
+
+    <div class="card-body p-4">
+      <!-- Dynamic Participation KPI Cards -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-lg-2">
+          <div class="p-3 rounded border bg-light text-center h-100">
+            <div class="small text-muted fw-bold">Total Achievements</div>
+            <div class="h4 fw-bold text-primary mb-0 mt-1">{{ analytics_total_achievements }}</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <div class="p-3 rounded border bg-light text-center h-100">
+            <div class="small text-muted fw-bold">Active Students</div>
+            <div class="h4 fw-bold text-dark mb-0 mt-1">{{ analytics_students_with_achievements }}</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <div class="p-3 rounded border bg-light text-center h-100">
+            <div class="small text-muted fw-bold">Hackathons</div>
+            <div class="h4 fw-bold text-primary mb-0 mt-1">{{ analytics_hackathons }}</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <div class="p-3 rounded border bg-light text-center h-100">
+            <div class="small text-muted fw-bold">Workshops</div>
+            <div class="h4 fw-bold text-success mb-0 mt-1">{{ analytics_workshops }}</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <div class="p-3 rounded border bg-light text-center h-100">
+            <div class="small text-muted fw-bold">Internships</div>
+            <div class="h4 fw-bold text-warning mb-0 mt-1">{{ analytics_internships }}</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <div class="p-3 rounded border bg-light text-center h-100">
+            <div class="small text-muted fw-bold">Tech Competitions</div>
+            <div class="h4 fw-bold text-info mb-0 mt-1">{{ analytics_competitions }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <!-- Category-wise Achievement Distribution -->
+        <div class="col-lg-4">
+          <div class="p-3 rounded border h-100 bg-white">
+            <h6 class="fw-bold mb-3">Category-wise Distribution</h6>
+            {% if category_distribution %}
+              <div style="height: 210px;" class="mb-3">
+                <canvas id="hodCategoryChart"></canvas>
+              </div>
+              <div class="d-flex flex-column gap-2">
+                {% for row in category_distribution %}
+                <div>
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span class="fw-bold">{{ row.category }}</span>
+                    <span class="text-muted">{{ row.count }} ({{ row.percentage }}%)</span>
+                  </div>
+                  <div class="progress" style="height: 6px;">
+                    <div class="progress-bar bg-primary" style="width: {{ row.percentage }}%;"></div>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="text-muted small mb-0">No achievements recorded yet.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Month-wise Achievement Trends -->
+        <div class="col-lg-4">
+          <div class="p-3 rounded border h-100 bg-white">
+            <h6 class="fw-bold mb-3">Month-wise Achievement Trends</h6>
+            {% if monthly_trends %}
+              <div style="height: 220px;" class="mb-3">
+                <canvas id="hodMonthlyTrendChart"></canvas>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-sm mb-0 small">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Month</th>
+                      <th class="text-end">Achievements</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for m in monthly_trends %}
+                    <tr>
+                      <td>{{ m.month_label }}</td>
+                      <td class="text-end fw-bold text-primary">{{ m.count }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <p class="text-muted small mb-0">No monthly trend data available yet.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Most Active Students -->
+        <div class="col-lg-4">
+          <div class="p-3 rounded border h-100 bg-white">
+            <h6 class="fw-bold mb-3">Most Active Students</h6>
+            {% if most_active_students %}
+              <div class="list-group list-group-flush">
+                {% for item in most_active_students %}
+                <a href="{{ dashboard_url }}?student_id={{ item.student.id }}&section=student-history-section#student-history-section"
+                   class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-bold text-primary">{{ forloop.counter }}. {{ item.student.name }}</div>
+                    <small class="text-muted">{{ item.student.roll_no }} &bull; {{ item.verified_ach }} verified</small>
+                  </div>
+                  <div class="text-end">
+                    <span class="badge bg-primary-subtle text-primary border rounded-pill">{{ item.total_ach }} Ach</span>
+                    <div class="small text-success fw-bold">{{ item.merit_points }} pts</div>
+                  </div>
+                </a>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="text-muted small mb-0">No active student achievements yet.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    if (typeof Chart === 'undefined') return;
+
+    const catLabels = {{ analytics_category_labels_json|safe }};
+    const catCounts = {{ analytics_category_counts_json|safe }};
+    const catCanvas = document.getElementById('hodCategoryChart');
+    if (catCanvas && catLabels.length > 0) {
+      new Chart(catCanvas, {
+        type: 'doughnut',
+        data: {
+          labels: catLabels,
+          datasets: [{
+            data: catCounts,
+            backgroundColor: ['#1e3a8a', '#2563eb', '#16a34a', '#d97706', '#0891b2', '#7c3aed', '#dc2626', '#475569'],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, font: { family: 'Times New Roman' } } }
+          }
+        }
+      });
+    }
+
+    const monthLabels = {{ analytics_month_labels_json|safe }};
+    const monthCounts = {{ analytics_month_counts_json|safe }};
+    const monthCanvas = document.getElementById('hodMonthlyTrendChart');
+    if (monthCanvas && monthLabels.length > 0) {
+      new Chart(monthCanvas, {
+        type: 'bar',
+        data: {
+          labels: monthLabels,
+          datasets: [{
+            label: 'Achievements',
+            data: monthCounts,
+            backgroundColor: '#1e3a8a',
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0, font: { family: 'Times New Roman' } } },
+            x: { ticks: { font: { family: 'Times New Roman' } } }
+          }
+        }
+      });
+    }
+  });
+</script>
+
+{% include "dashboard/partials/_achievement_history_section.html" %}
+{% include "dashboard/partials/_achievement_reports_section.html" %}
+{% include "dashboard/partials/_certificate_detail_modal.html" %}
 {% endblock %}
+
 

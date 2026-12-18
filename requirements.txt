@@ -8,3 +8,4 @@ sqlparse
 asgiref
 cloudinary
 django-cloudinary-storage
+reportlab

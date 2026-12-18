@@ -1,0 +1,268 @@
+<!-- Certificate Detailed View Modal -->
+<div class="modal fade" id="certificateDetailModal" tabindex="-1" aria-labelledby="certificateDetailModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-white border-bottom py-3">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="certificateDetailModalLabel">Achievement &amp; Certificate Details</h5>
+          <small class="text-muted" id="modalStudentMeta"></small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <div class="modal-body p-4">
+        <div id="modalLoadingState" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="text-muted small mt-2 mb-0">Loading achievement details...</p>
+        </div>
+
+        <div id="modalErrorState" class="alert alert-danger d-none mb-0">
+          Unable to load achievement details. Please try again.
+        </div>
+
+        <div id="modalContentState" class="row g-4 d-none">
+          <!-- Left: All 10 Required Metadata & Verification Fields -->
+          <div class="col-lg-5">
+            <div class="p-3 rounded border bg-light mb-3">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <div class="small text-muted fw-bold text-uppercase">1. Achievement Title</div>
+                  <h5 class="fw-bold mb-0" id="detailTitle"></h5>
+                </div>
+                <span class="badge rounded-pill border px-3 py-2" id="detailStatusBadge"></span>
+              </div>
+              <span class="badge bg-white text-secondary border" style="font-family: monospace;" id="detailAchId"></span>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-6">
+                <div class="small text-muted fw-bold text-uppercase">2. Category</div>
+                <div class="fw-bold text-primary" id="detailCategory"></div>
+              </div>
+              <div class="col-6">
+                <div class="small text-muted fw-bold text-uppercase">4. Event Date</div>
+                <div class="fw-bold" id="detailEventDate"></div>
+              </div>
+              <div class="col-12">
+                <div class="small text-muted fw-bold text-uppercase">3. Event / Organization Name</div>
+                <div id="detailOrganization"></div>
+              </div>
+              <div class="col-12">
+                <div class="small text-muted fw-bold text-uppercase">5. Achievement Description</div>
+                <div class="p-2 rounded border bg-white small" id="detailDescription" style="white-space: pre-line;"></div>
+              </div>
+              <div class="col-6">
+                <div class="small text-muted fw-bold text-uppercase">7. Uploaded Date</div>
+                <div class="small" id="detailUploadedDate"></div>
+              </div>
+              <div class="col-6">
+                <div class="small text-muted fw-bold text-uppercase">8. Verification Status</div>
+                <div class="fw-bold small" id="detailStatusText"></div>
+              </div>
+            </div>
+
+            <!-- 9 & 10. Verification Details -->
+            <div class="p-3 rounded border bg-white mb-3">
+              <div class="small text-muted fw-bold text-uppercase mb-1">9 &amp; 10. Verification Information</div>
+              <div class="fw-bold" id="detailVerifiedBy"></div>
+              <div class="small text-muted mt-1" id="detailVerifiedDate"></div>
+              <div class="small text-secondary mt-2 fst-italic d-none" id="detailVerificationNote"></div>
+            </div>
+
+            <div id="modalVerifyActionBox" class="d-none">
+              <a href="#" id="modalVerifyLink" class="btn btn-primary w-100">
+                <i class="bi bi-check2-square me-1"></i> Review &amp; Verify Achievement
+              </a>
+            </div>
+          </div>
+
+          <!-- Right: 6. Certificate Image / PDF Full-Size Preview -->
+          <div class="col-lg-7">
+            <div class="card border h-100">
+              <div class="card-header bg-white border-bottom py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="fw-bold small text-uppercase text-muted">6. Certificate Preview</span>
+                <div class="d-flex gap-2">
+                  <button type="button" id="toggleZoomBtn" class="btn btn-sm btn-outline-primary d-none" onclick="toggleCertZoom()">
+                    <i class="bi bi-zoom-in me-1"></i> Enlarge Preview
+                  </button>
+                  <a href="#" target="_blank" id="detailOpenFullLink" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Open Original
+                  </a>
+                </div>
+              </div>
+              <div class="card-body p-2 bg-light d-flex align-items-center justify-content-center" id="detailPreviewContainer" style="min-height: 440px; max-height: 620px; overflow: auto;">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let certZoomed = false;
+
+  function toggleCertZoom() {
+    const img = document.getElementById('detailPreviewImg');
+    const btn = document.getElementById('toggleZoomBtn');
+    if (!img) return;
+    certZoomed = !certZoomed;
+    if (certZoomed) {
+      img.style.maxHeight = 'none';
+      img.style.maxWidth = 'none';
+      img.style.width = '145%';
+      img.style.cursor = 'zoom-out';
+      btn.innerHTML = '<i class="bi bi-zoom-out me-1"></i> Fit to View';
+    } else {
+      img.style.maxHeight = '580px';
+      img.style.maxWidth = '100%';
+      img.style.width = 'auto';
+      img.style.cursor = 'zoom-in';
+      btn.innerHTML = '<i class="bi bi-zoom-in me-1"></i> Enlarge Preview';
+    }
+  }
+
+  function openAchievementModal(achievementId) {
+    const modalEl = document.getElementById('certificateDetailModal');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+    const loadingEl = document.getElementById('modalLoadingState');
+    const errorEl = document.getElementById('modalErrorState');
+    const contentEl = document.getElementById('modalContentState');
+
+    loadingEl.classList.remove('d-none');
+    errorEl.classList.add('d-none');
+    contentEl.classList.add('d-none');
+    certZoomed = false;
+
+    modal.show();
+
+    fetch(`/achievements/${achievementId}/detail/`)
+      .then((res) => {
+        if (!res.ok) throw new Error('Request failed');
+        return res.json();
+      })
+      .then((data) => {
+        document.getElementById('modalStudentMeta').textContent =
+          `${data.student_name} (${data.student_usn}) • ${data.student_department}, Semester ${data.student_semester}`;
+        document.getElementById('detailTitle').textContent = data.title;
+        document.getElementById('detailAchId').textContent = data.achievement_id;
+        document.getElementById('detailCategory').textContent = data.category;
+        document.getElementById('detailEventDate').textContent = data.achievement_date;
+        document.getElementById('detailOrganization').textContent = data.organization;
+        document.getElementById('detailDescription').textContent = data.description || '-';
+        document.getElementById('detailUploadedDate').textContent = data.uploaded_date;
+        document.getElementById('detailStatusText').textContent = data.status_display;
+
+        const badge = document.getElementById('detailStatusBadge');
+        badge.textContent = data.status_display;
+        badge.className = `badge rounded-pill border px-3 py-2 status-${data.status}`;
+
+        const verifiedByEl = document.getElementById('detailVerifiedBy');
+        const verifiedDateEl = document.getElementById('detailVerifiedDate');
+        if (data.status === 'VERIFIED') {
+          verifiedByEl.className = 'fw-bold text-success';
+          verifiedByEl.textContent = data.verified_by_name ? `Verified by: ${data.verified_by_name}` : 'Verified';
+          verifiedDateEl.textContent = data.verified_at ? `Verification Date: ${data.verified_at}` : '';
+        } else if (data.status === 'REJECTED') {
+          verifiedByEl.className = 'fw-bold text-danger';
+          verifiedByEl.textContent = data.verified_by_name ? `Rejected by: ${data.verified_by_name}` : 'Rejected';
+          verifiedDateEl.textContent = data.verified_at ? `Review Date: ${data.verified_at}` : '';
+        } else {
+          verifiedByEl.className = 'fw-bold text-warning';
+          verifiedByEl.textContent = 'Status: Pending Verification';
+          verifiedDateEl.textContent = 'Verification Date: Pending';
+        }
+
+        const noteEl = document.getElementById('detailVerificationNote');
+        if (data.verification_note) {
+          noteEl.textContent = `Note: ${data.verification_note}`;
+          noteEl.classList.remove('d-none');
+        } else {
+          noteEl.classList.add('d-none');
+        }
+
+        const actionBox = document.getElementById('modalVerifyActionBox');
+        const verifyLink = document.getElementById('modalVerifyLink');
+        if (data.verify_action_url) {
+          verifyLink.href = data.verify_action_url;
+          actionBox.classList.remove('d-none');
+        } else {
+          actionBox.classList.add('d-none');
+        }
+
+        const container = document.getElementById('detailPreviewContainer');
+        const zoomBtn = document.getElementById('toggleZoomBtn');
+        const openFullLink = document.getElementById('detailOpenFullLink');
+        container.innerHTML = '';
+
+        if (data.certificate_url) {
+          openFullLink.href = data.certificate_url;
+          openFullLink.classList.remove('d-none');
+          if (data.is_image) {
+            zoomBtn.classList.remove('d-none');
+            zoomBtn.innerHTML = '<i class="bi bi-zoom-in me-1"></i> Enlarge Preview';
+            const img = document.createElement('img');
+            img.id = 'detailPreviewImg';
+            img.src = data.certificate_url;
+            img.alt = data.title;
+            img.style.maxWidth = '100%';
+            img.style.maxHeight = '580px';
+            img.style.objectFit = 'contain';
+            img.style.cursor = 'zoom-in';
+            img.className = 'rounded shadow-sm';
+            img.onclick = toggleCertZoom;
+            img.onerror = function () {
+              zoomBtn.classList.add('d-none');
+              container.innerHTML = '';
+              const wrapper = document.createElement('div');
+              wrapper.className = 'text-center text-muted p-4';
+              const icon = document.createElement('i');
+              icon.className = 'bi bi-image display-3 d-block mb-2';
+              const msg = document.createElement('p');
+              msg.className = 'mb-2';
+              msg.textContent = 'Preview unavailable directly in browser.';
+              const link = document.createElement('a');
+              link.href = data.certificate_url;
+              link.target = '_blank';
+              link.className = 'btn btn-sm btn-primary';
+              link.textContent = 'Open Certificate File';
+              wrapper.append(icon, msg, link);
+              container.appendChild(wrapper);
+            };
+            container.appendChild(img);
+          } else {
+            zoomBtn.classList.add('d-none');
+            const iframe = document.createElement('iframe');
+            iframe.src = data.certificate_url;
+            iframe.style.width = '100%';
+            iframe.style.height = '580px';
+            iframe.style.border = 'none';
+            container.appendChild(iframe);
+          }
+        } else {
+          zoomBtn.classList.add('d-none');
+          openFullLink.classList.add('d-none');
+          container.innerHTML = '<div class="text-muted text-center p-4"><i class="bi bi-file-earmark-x display-4 d-block mb-2"></i>No certificate file attached.</div>';
+        }
+
+        loadingEl.classList.add('d-none');
+        contentEl.classList.remove('d-none');
+      })
+      .catch(() => {
+        loadingEl.classList.add('d-none');
+        errorEl.classList.remove('d-none');
+      });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const activeSection = "{{ active_section|default:'' }}";
+    if (activeSection) {
+      const target = document.getElementById(activeSection);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  });
+</script>

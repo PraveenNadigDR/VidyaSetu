@@ -3,9 +3,21 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.contrib.auth.models import User
+from django.http import JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 from .models import Student, Faculty, MeritRule, Achievement
 from .forms import AchievementForm
+from .reporting import (
+    build_dashboard_enhancement_context,
+    build_hod_analytics_context,
+    compute_report_summary,
+    filter_achievements_queryset,
+    filter_students_by_count,
+    generate_achievement_report_pdf,
+    generate_count_report_pdf,
+    get_department_display_name,
+)
 
 # Helper permissions
 def is_hod(user):
@@ -16,6 +28,9 @@ def is_faculty(user):
 
 def is_student(user):
     return user.is_authenticated and hasattr(user, 'student_profile')
+
+def is_faculty_or_hod(user):
+    return is_hod(user) or is_faculty(user)
 
 def root_redirect(request):
     if not request.user.is_authenticated:
@@ -132,8 +147,13 @@ def faculty_dashboard(request):
         'total_students': students,
         'pending_verifications': pending,
         'verified_achievements': verified,
-        'recent_submissions': Achievement.objects.filter(status='PENDING')[:5]
+        'recent_submissions': Achievement.objects.filter(status='PENDING')[:5],
+        'dashboard_url': reverse('faculty_dashboard'),
+        'pdf_report_url': reverse('faculty_report_pdf'),
+        'count_pdf_url': reverse('faculty_count_report_pdf'),
+        'is_faculty_portal': True,
     }
+    context.update(build_dashboard_enhancement_context(request))
     return render(request, 'dashboard/faculty/dashboard.html', context)
 
 @user_passes_test(is_faculty, login_url='login')
@@ -247,8 +267,14 @@ def hod_dashboard(request):
         'total_students': Student.objects.count(),
         'verified_achievements': Achievement.objects.filter(status='VERIFIED').count(),
         'pending_achievements': Achievement.objects.filter(status='PENDING').count(),
-        'recent_faculty': Faculty.objects.all()[:5]
+        'recent_faculty': Faculty.objects.all()[:5],
+        'dashboard_url': reverse('hod_dashboard'),
+        'pdf_report_url': reverse('hod_report_pdf'),
+        'count_pdf_url': reverse('hod_count_report_pdf'),
+        'is_faculty_portal': False,
     }
+    context.update(build_dashboard_enhancement_context(request))
+    context.update(build_hod_analytics_context())
     return render(request, 'dashboard/hod/dashboard.html', context)
 
 @user_passes_test(is_hod, login_url='login')
@@ -332,3 +358,83 @@ def hod_leaderboard(request):
     students = sorted(Student.objects.all(), key=lambda s: s.get_merit_points(), reverse=True)
     context = {'students': students}
     return render(request, 'dashboard/hod/leaderboard.html', context)
+
+
+# ----------------- SHARED ACHIEVEMENT DETAIL & PDF REPORT ENDPOINTS -----------------
+def achievement_detail_json(request, achievement_id):
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'Authentication required'}, status=401)
+    if not is_faculty_or_hod(request.user):
+        return JsonResponse({'error': 'Access denied'}, status=403)
+
+    ach = get_object_or_404(
+        Achievement.objects.select_related('student', 'rule', 'verified_by'),
+        pk=achievement_id,
+    )
+    cert_url = ach.certificate.url if ach.certificate else ''
+    verify_url = (
+        reverse('faculty_verify_action', args=[ach.id])
+        if is_faculty(request.user) and ach.status == 'PENDING'
+        else ''
+    )
+
+    return JsonResponse({
+        'id': ach.id,
+        'achievement_id': ach.achievement_id or f"ACH-{ach.id}",
+        'title': ach.title,
+        'category': ach.rule.category,
+        'organization': ach.organization,
+        'achievement_date': ach.achievement_date.strftime('%d %b %Y'),
+        'description': ach.description,
+        'certificate_url': cert_url,
+        'is_image': ach.is_image,
+        'is_pdf': ach.is_pdf,
+        'uploaded_date': timezone.localtime(ach.created_at).strftime('%d %b %Y, %I:%M %p'),
+        'status': ach.status,
+        'status_display': ach.get_status_display(),
+        'points_awarded': ach.points_awarded,
+        'potential_points': ach.rule.points,
+        'verified_by_name': ach.verified_by.name if ach.verified_by else '',
+        'verified_at': (
+            timezone.localtime(ach.verified_at).strftime('%d %b %Y, %I:%M %p')
+            if ach.verified_at
+            else ''
+        ),
+        'verification_note': ach.verification_note or '',
+        'student_name': ach.student.name,
+        'student_usn': ach.student.roll_no,
+        'student_department': ach.student.department,
+        'student_semester': ach.student.semester,
+        'verify_action_url': verify_url,
+    })
+
+
+@user_passes_test(is_faculty, login_url='login')
+def faculty_report_pdf(request):
+    qs, filters_meta = filter_achievements_queryset(request.GET)
+    summary = compute_report_summary(qs)
+    dept = request.user.faculty_profile.department
+    dept_label = f"Department of {dept}" if dept else get_department_display_name()
+    return generate_achievement_report_pdf(qs, filters_meta, summary, dept_label)
+
+
+@user_passes_test(is_faculty, login_url='login')
+def faculty_count_report_pdf(request):
+    rows, count_filters = filter_students_by_count(request.GET)
+    dept = request.user.faculty_profile.department
+    dept_label = f"Department of {dept}" if dept else get_department_display_name()
+    return generate_count_report_pdf(rows, count_filters, dept_label)
+
+
+@user_passes_test(is_hod, login_url='login')
+def hod_report_pdf(request):
+    qs, filters_meta = filter_achievements_queryset(request.GET)
+    summary = compute_report_summary(qs)
+    return generate_achievement_report_pdf(qs, filters_meta, summary, get_department_display_name())
+
+
+@user_passes_test(is_hod, login_url='login')
+def hod_count_report_pdf(request):
+    rows, count_filters = filter_students_by_count(request.GET)
+    return generate_count_report_pdf(rows, count_filters, get_department_display_name())
+
